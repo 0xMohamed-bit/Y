@@ -1,0 +1,702 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+  <title>WaveDown — Modern YouTube Downloader</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, sans-serif;
+      background: radial-gradient(circle at 20% 30%, #0a0c12, #030507);
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 2rem 1.5rem;
+      color: #edf2ff;
+    }
+
+    /* glassmorphic container */
+    .app-container {
+      max-width: 1280px;
+      width: 100%;
+      margin: 0 auto;
+    }
+
+    /* main card */
+    .downloader-card {
+      background: rgba(15, 20, 30, 0.65);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border-radius: 3rem;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      box-shadow: 0 25px 45px -12px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+      padding: 2rem 2rem 2.5rem;
+      transition: all 0.2s ease;
+    }
+
+    /* header */
+    .brand {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      flex-wrap: wrap;
+      margin-bottom: 2rem;
+    }
+    .logo h1 {
+      font-size: 2rem;
+      font-weight: 700;
+      background: linear-gradient(135deg, #f0f4ff, #a0c0ff);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+      letter-spacing: -0.3px;
+    }
+    .logo p {
+      font-size: 0.85rem;
+      opacity: 0.7;
+      margin-top: 4px;
+    }
+    .theme-toggle {
+      background: rgba(255,255,255,0.05);
+      border: none;
+      border-radius: 3rem;
+      padding: 0.5rem 1rem;
+      cursor: pointer;
+      font-weight: 500;
+      backdrop-filter: blur(4px);
+      transition: 0.2s;
+      color: #eef;
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+    .theme-toggle:hover {
+      background: rgba(255,255,255,0.15);
+      transform: scale(0.96);
+    }
+
+    /* url input area */
+    .url-section {
+      margin-bottom: 2.2rem;
+    }
+    .input-wrapper {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      background: rgba(0, 0, 0, 0.4);
+      border-radius: 2rem;
+      padding: 6px;
+      border: 1px solid rgba(255,255,255,0.1);
+      transition: 0.2s;
+    }
+    .input-wrapper:focus-within {
+      border-color: #4b7bec;
+      box-shadow: 0 0 0 3px rgba(75, 123, 236, 0.3);
+    }
+    .url-input {
+      flex: 1;
+      background: transparent;
+      border: none;
+      padding: 1rem 1.4rem;
+      font-size: 1rem;
+      color: white;
+      outline: none;
+      font-weight: 500;
+    }
+    .url-input::placeholder {
+      color: rgba(220, 230, 255, 0.5);
+    }
+    .paste-btn, .fetch-btn {
+      background: rgba(255,255,255,0.08);
+      border: none;
+      border-radius: 2rem;
+      padding: 0 1.4rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: 0.2s;
+      color: #eef;
+      font-size: 0.9rem;
+      backdrop-filter: blur(4px);
+    }
+    .paste-btn:hover, .fetch-btn:hover {
+      background: rgba(255,255,255,0.2);
+    }
+    .fetch-btn {
+      background: #2c3e8f;
+      background: linear-gradient(120deg, #3a5bc7, #2b3f8c);
+      box-shadow: 0 2px 6px rgba(0,0,0,0.3);
+    }
+    .error-msg {
+      color: #ffb4a2;
+      font-size: 0.85rem;
+      margin-top: 10px;
+      margin-left: 10px;
+      font-weight: 500;
+    }
+
+    /* loading state */
+    .loading-area {
+      display: flex;
+      justify-content: center;
+      margin: 1rem 0;
+    }
+    .loader {
+      width: 48px;
+      height: 48px;
+      border: 4px solid rgba(255,255,255,0.2);
+      border-top: 4px solid #4b7bec;
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+    }
+    @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+
+    /* video preview */
+    .preview-card {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 1.8rem;
+      background: rgba(0,0,0,0.35);
+      border-radius: 2rem;
+      padding: 1.5rem;
+      margin-bottom: 2.2rem;
+      backdrop-filter: blur(8px);
+      border: 1px solid rgba(255,255,255,0.05);
+      transition: all 0.2s;
+    }
+    .thumbnail {
+      flex-shrink: 0;
+      width: 180px;
+      border-radius: 1.2rem;
+      overflow: hidden;
+      background: #111;
+      box-shadow: 0 10px 20px -5px rgba(0,0,0,0.4);
+    }
+    .thumbnail img {
+      width: 100%;
+      height: auto;
+      display: block;
+      object-fit: cover;
+    }
+    .video-meta {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+    }
+    .video-meta h3 {
+      font-size: 1.5rem;
+      font-weight: 600;
+      margin-bottom: 0.5rem;
+      line-height: 1.3;
+    }
+    .duration {
+      display: inline-block;
+      background: rgba(0,0,0,0.6);
+      padding: 0.3rem 1rem;
+      border-radius: 2rem;
+      font-size: 0.8rem;
+      font-weight: 500;
+      width: fit-content;
+    }
+
+    /* qualities grid */
+    .qualities-title {
+      margin: 1rem 0 1rem 0.5rem;
+      font-weight: 500;
+      letter-spacing: -0.2px;
+    }
+    .qualities-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+      gap: 1rem;
+      margin-bottom: 1rem;
+    }
+    .quality-item {
+      background: rgba(25, 35, 50, 0.7);
+      backdrop-filter: blur(4px);
+      border-radius: 1.5rem;
+      padding: 0.8rem 1rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      transition: all 0.2s ease;
+      border: 1px solid rgba(255,255,255,0.05);
+    }
+    .quality-item:hover {
+      transform: translateY(-3px);
+      background: rgba(45, 60, 85, 0.9);
+      border-color: rgba(75, 123, 236, 0.5);
+    }
+    .quality-label {
+      font-weight: 600;
+      font-size: 1rem;
+    }
+    .download-btn {
+      background: linear-gradient(135deg, #2c3e8f, #1f2c6b);
+      border: none;
+      padding: 0.5rem 1.2rem;
+      border-radius: 2rem;
+      font-weight: 600;
+      color: white;
+      cursor: pointer;
+      transition: 0.2s;
+      font-size: 0.8rem;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.2);
+    }
+    .download-btn:hover {
+      background: linear-gradient(135deg, #3f5bc9, #2a3a8a);
+      transform: scale(0.96);
+    }
+
+    /* feedback toast */
+    .toast-message {
+      position: fixed;
+      bottom: 30px;
+      left: 50%;
+      transform: translateX(-50%) translateY(20px);
+      background: #1e2a3aee;
+      backdrop-filter: blur(12px);
+      padding: 0.9rem 1.8rem;
+      border-radius: 3rem;
+      color: white;
+      font-weight: 500;
+      z-index: 1000;
+      opacity: 0;
+      transition: 0.25s;
+      pointer-events: none;
+      border-left: 4px solid #4b7bec;
+      box-shadow: 0 10px 20px rgba(0,0,0,0.3);
+    }
+    .toast-message.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    /* history panel */
+    .history-section {
+      margin-top: 2rem;
+      border-top: 1px solid rgba(255,255,255,0.1);
+      padding-top: 1.5rem;
+    }
+    .history-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 1rem;
+    }
+    .clear-history {
+      background: none;
+      border: none;
+      color: #ff9f8f;
+      cursor: pointer;
+      font-size: 0.8rem;
+    }
+    .history-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+    .history-badge {
+      background: rgba(255,255,255,0.08);
+      padding: 0.5rem 1rem;
+      border-radius: 2rem;
+      font-size: 0.8rem;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      cursor: pointer;
+      transition: 0.1s;
+    }
+    .history-badge:hover {
+      background: #2a3b5c;
+    }
+
+    /* light mode override */
+    body.light {
+      background: #eef2ff;
+      color: #111;
+    }
+    body.light .downloader-card {
+      background: rgba(245, 248, 255, 0.85);
+      backdrop-filter: blur(16px);
+      border: 1px solid rgba(0,0,0,0.1);
+      color: #111;
+    }
+    body.light .url-input { color: #111; }
+    body.light .quality-item { background: #fff0dddd; color: #111; border: 1px solid #ddd; }
+    body.light .download-btn { background: #2c3e8f; color: white; }
+    body.light .history-badge { background: #e2e8ff; color: #1f2a48; }
+
+    @media (max-width: 680px) {
+      .downloader-card { padding: 1.5rem; }
+      .preview-card { flex-direction: column; align-items: center; text-align: center; }
+      .thumbnail { width: 100%; max-width: 240px; margin: 0 auto; }
+      .qualities-grid { grid-template-columns: 1fr; }
+    }
+    button { cursor: pointer; font-family: inherit; }
+  </style>
+</head>
+<body>
+<div class="app-container">
+  <div class="downloader-card">
+    <div class="brand">
+      <div class="logo">
+        <h1>🎬 WaveDown</h1>
+        <p>ultra-modern · fast · preview</p>
+      </div>
+      <button class="theme-toggle" id="themeToggleBtn">🌙 Dark · Light</button>
+    </div>
+
+    <!-- URL input -->
+    <div class="url-section">
+      <div class="input-wrapper">
+        <input type="text" id="videoUrlInput" class="url-input" placeholder="Paste YouTube link here... https://youtube.com/watch?v=..." autocomplete="off">
+        <button id="pasteUrlBtn" class="paste-btn">📋 Paste</button>
+        <button id="fetchInfoBtn" class="fetch-btn">✨ Fetch video</button>
+      </div>
+      <div id="errorMessage" class="error-msg"></div>
+    </div>
+
+    <!-- loading -->
+    <div id="loadingIndicator" style="display: none;" class="loading-area">
+      <div class="loader"></div>
+    </div>
+
+    <!-- video info preview -->
+    <div id="previewContainer" style="display: none;">
+      <div class="preview-card">
+        <div class="thumbnail" id="thumbImg">
+          <img id="thumbnailImage" src="" alt="thumbnail">
+        </div>
+        <div class="video-meta">
+          <h3 id="videoTitle">Video Title</h3>
+          <span class="duration" id="videoDuration">⏱️ --:--</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- quality options -->
+    <div id="qualitiesPanel" style="display: none;">
+      <div class="qualities-title">📥 Select quality & download</div>
+      <div class="qualities-grid" id="qualitiesGrid"></div>
+    </div>
+
+    <!-- bonus: history -->
+    <div class="history-section" id="historySection">
+      <div class="history-header">
+        <span>📌 Recent downloads</span>
+        <button id="clearHistoryBtn" class="clear-history">clear all</button>
+      </div>
+      <div id="historyList" class="history-list">
+        <span style="opacity:0.6;">No downloads yet</span>
+      </div>
+    </div>
+  </div>
+</div>
+<div id="toastMsg" class="toast-message">✨ Ready</div>
+
+<script>
+  // ---------- MOCK DATA GENERATION (simulate YouTube fetch) ----------
+  // generate realistic mock info based on any youtube-ish URL
+  function generateMockVideoInfo(url) {
+    // validate youtube pattern (simple frontend validation)
+    const youtubeRegex = /^(https?:\/\/)?(www\.)?(youtube\.com\/watch\?v=|youtu\.be\/)([a-zA-Z0-9_-]{11})(\S*)?$/;
+    if (!youtubeRegex.test(url)) {
+      return { error: "Invalid YouTube link. Please use a valid URL (e.g., https://youtube.com/watch?v=...)" };
+    }
+    // extract video ID for unique thumbnail / title flavor
+    let videoId = "dQw4w9WgXcQ"; // fallback
+    const match = url.match(/(?:youtube\.com\/watch\?v=|youtu\.be\/)([a-zA-Z0-9_-]{11})/);
+    if (match) videoId = match[1];
+    
+    const titles = [
+      "Ultimate UI/UX Design Trends 2025",
+      "JavaScript Mastery: Advanced Concepts",
+      "Lofi beats to chill / study to 🌙",
+      "The Future of AI & Frontend Dev",
+      "Epic Cinematic Travel Montage 4K",
+      "WaveDown Demo — Modern YouTube Tool"
+    ];
+    const randomTitle = titles[Math.floor(Math.random() * titles.length)] + " (demo)";
+    const durationFormatted = `${Math.floor(Math.random() * 15) + 3}:${Math.floor(Math.random() * 60).toString().padStart(2,'0')}`;
+    const thumbUrl = `https://img.youtube.com/vi/${videoId}/mqdefault.jpg`;
+    return {
+      title: randomTitle,
+      duration: durationFormatted,
+      thumbnail: thumbUrl,
+      videoId: videoId,
+      success: true
+    };
+  }
+
+  // quality presets
+  const qualityPresets = [
+    { label: "144p", value: "144p", type: "video" },
+    { label: "240p", value: "240p", type: "video" },
+    { label: "360p", value: "360p", type: "video" },
+    { label: "480p", value: "480p", type: "video" },
+    { label: "720p HD", value: "720p", type: "video" },
+    { label: "1080p Full HD", value: "1080p", type: "video" },
+    { label: "MP3 Audio", value: "mp3", type: "audio" }
+  ];
+
+  // ----- App State -----
+  let currentVideoData = null;     // stores { title, duration, thumbnail, videoId }
+  let currentUrl = "";
+  let downloadHistory = [];
+
+  // DOM elements
+  const urlInput = document.getElementById('videoUrlInput');
+  const pasteBtn = document.getElementById('pasteUrlBtn');
+  const fetchBtn = document.getElementById('fetchInfoBtn');
+  const errorDiv = document.getElementById('errorMessage');
+  const loadingIndicator = document.getElementById('loadingIndicator');
+  const previewContainer = document.getElementById('previewContainer');
+  const qualitiesPanel = document.getElementById('qualitiesPanel');
+  const qualitiesGrid = document.getElementById('qualitiesGrid');
+  const thumbnailImg = document.getElementById('thumbnailImage');
+  const videoTitleSpan = document.getElementById('videoTitle');
+  const videoDurationSpan = document.getElementById('videoDuration');
+  const historyListDiv = document.getElementById('historyList');
+  const clearHistoryBtn = document.getElementById('clearHistoryBtn');
+  const toastMsg = document.getElementById('toastMsg');
+  const themeToggle = document.getElementById('themeToggleBtn');
+
+  // helpers
+  function showToast(text, isError = false) {
+    toastMsg.textContent = text;
+    toastMsg.style.borderLeftColor = isError ? '#ff6b6b' : '#4b7bec';
+    toastMsg.classList.add('show');
+    setTimeout(() => toastMsg.classList.remove('show'), 2800);
+  }
+
+  function renderHistory() {
+    if (!historyListDiv) return;
+    if (downloadHistory.length === 0) {
+      historyListDiv.innerHTML = '<span style="opacity:0.6;">No downloads yet</span>';
+      return;
+    }
+    historyListDiv.innerHTML = downloadHistory.map((item, idx) => {
+      const titleShort = item.title.length > 30 ? item.title.slice(0,27)+'...' : item.title;
+      return `<div class="history-badge" data-history-url="${item.url}" data-history-quality="${item.quality}">
+        🎬 ${titleShort} · ${item.quality}
+      </div>`;
+    }).join('');
+    // attach click event to each history badge to re-fetch that video
+    document.querySelectorAll('.history-badge').forEach(el => {
+      el.addEventListener('click', (e) => {
+        const url = el.getAttribute('data-history-url');
+        if (url) {
+          urlInput.value = url;
+          fetchVideoInfo(url);
+          showToast(`Loading previous video: ${el.innerText.split('·')[0]}`, false);
+        }
+      });
+    });
+  }
+
+  function addToHistory(title, quality, videoUrl) {
+    downloadHistory.unshift({ title, quality, url: videoUrl, timestamp: Date.now() });
+    if (downloadHistory.length > 8) downloadHistory.pop();
+    localStorage.setItem('wavedown_history', JSON.stringify(downloadHistory));
+    renderHistory();
+  }
+
+  function loadHistoryFromStorage() {
+    const stored = localStorage.getItem('wavedown_history');
+    if (stored) {
+      try {
+        downloadHistory = JSON.parse(stored);
+        if (!Array.isArray(downloadHistory)) downloadHistory = [];
+      } catch(e) { downloadHistory = []; }
+    } else {
+      downloadHistory = [];
+    }
+    renderHistory();
+  }
+
+  // simulate download trigger (frontend simulation)
+  function simulateDownload(qualityObj, videoData, originalUrl) {
+    if (!videoData) {
+      showToast("No video data. Please fetch video first.", true);
+      return;
+    }
+    const qualityLabel = qualityObj.label;
+    const fileType = qualityObj.type === 'audio' ? 'MP3' : `${qualityObj.value} video`;
+    // mock download progress effect (bonus animated progress not required but we add feedback)
+    showToast(`🎉 Simulating download: "${videoData.title}" (${qualityLabel}) — ready to integrate backend.`, false);
+    // store into history
+    addToHistory(videoData.title, qualityLabel, originalUrl);
+    // Bonus: if user wants a subtle progress bar simulation? we do a fake progress console
+    console.log(`[DOWNLOAD SIM] ${videoData.title} - ${qualityLabel}`);
+    // Additional success ripple: trigger a success alert style (toast is enough)
+  }
+
+  function renderQualityOptions(videoInfo, url) {
+    qualitiesGrid.innerHTML = '';
+    qualityPresets.forEach(q => {
+      const itemDiv = document.createElement('div');
+      itemDiv.className = 'quality-item';
+      const labelSpan = document.createElement('span');
+      labelSpan.className = 'quality-label';
+      labelSpan.innerText = q.label;
+      const downBtn = document.createElement('button');
+      downBtn.innerText = 'Download';
+      downBtn.className = 'download-btn';
+      downBtn.addEventListener('click', () => simulateDownload(q, videoInfo, url));
+      itemDiv.appendChild(labelSpan);
+      itemDiv.appendChild(downBtn);
+      qualitiesGrid.appendChild(itemDiv);
+    });
+  }
+
+  async function fetchVideoInfo(url) {
+    // clear error
+    errorDiv.innerText = '';
+    if (!url || url.trim() === '') {
+      errorDiv.innerText = 'Please enter a YouTube URL.';
+      showToast('URL is empty', true);
+      return false;
+    }
+    // start loading
+    loadingIndicator.style.display = 'flex';
+    previewContainer.style.display = 'none';
+    qualitiesPanel.style.display = 'none';
+    
+    // simulate network delay (realistic mock)
+    await new Promise(resolve => setTimeout(resolve, 780));
+    
+    const mockResult = generateMockVideoInfo(url);
+    if (mockResult.error) {
+      errorDiv.innerText = mockResult.error;
+      loadingIndicator.style.display = 'none';
+      showToast(mockResult.error, true);
+      return false;
+    }
+    
+    // success
+    currentVideoData = {
+      title: mockResult.title,
+      duration: mockResult.duration,
+      thumbnail: mockResult.thumbnail,
+      videoId: mockResult.videoId
+    };
+    currentUrl = url;
+    
+    // update preview UI
+    thumbnailImg.src = mockResult.thumbnail;
+    videoTitleSpan.innerText = mockResult.title;
+    videoDurationSpan.innerText = `⏱️ ${mockResult.duration}`;
+    previewContainer.style.display = 'block';
+    
+    // render qualities
+    renderQualityOptions(currentVideoData, url);
+    qualitiesPanel.style.display = 'block';
+    loadingIndicator.style.display = 'none';
+    showToast(`Loaded: ${mockResult.title}`, false);
+    return true;
+  }
+
+  // event handlers
+  function handlePaste() {
+    navigator.clipboard.readText().then(text => {
+      if (text) {
+        urlInput.value = text;
+        showToast('URL pasted! Click "Fetch video"', false);
+      } else {
+        showToast('Clipboard empty', true);
+      }
+    }).catch(() => {
+      showToast('Unable to read clipboard', true);
+    });
+  }
+  
+  function validateAndFetch() {
+    const rawUrl = urlInput.value.trim();
+    if (!rawUrl) {
+      errorDiv.innerText = 'Paste a YouTube link first.';
+      showToast('No URL provided', true);
+      return;
+    }
+    fetchVideoInfo(rawUrl);
+  }
+  
+  // drag & drop bonus: full area support (card can catch drop)
+  const cardElement = document.querySelector('.downloader-card');
+  if (cardElement) {
+    cardElement.addEventListener('dragover', (e) => {
+      e.preventDefault();
+      cardElement.style.opacity = '0.8';
+    });
+    cardElement.addEventListener('dragleave', () => {
+      cardElement.style.opacity = '1';
+    });
+    cardElement.addEventListener('drop', (e) => {
+      e.preventDefault();
+      cardElement.style.opacity = '1';
+      const dragText = e.dataTransfer.getData('text/plain');
+      if (dragText && (dragText.includes('youtube.com') || dragText.includes('youtu.be'))) {
+        urlInput.value = dragText;
+        fetchVideoInfo(dragText);
+        showToast('URL dropped! fetching...', false);
+      } else {
+        let fallback = e.dataTransfer.getData('text/uri-list') || '';
+        if (fallback.includes('youtube')) {
+          urlInput.value = fallback.split('\n')[0];
+          fetchVideoInfo(fallback.split('\n')[0]);
+        } else {
+          showToast('Drop a valid YouTube link', true);
+        }
+      }
+    });
+  }
+  
+  // theme toggle (light/dark)
+  function initTheme() {
+    const savedTheme = localStorage.getItem('wavedown_theme');
+    if (savedTheme === 'light') {
+      document.body.classList.add('light');
+    } else {
+      document.body.classList.remove('light');
+    }
+  }
+  themeToggle.addEventListener('click', () => {
+    document.body.classList.toggle('light');
+    const isLight = document.body.classList.contains('light');
+    localStorage.setItem('wavedown_theme', isLight ? 'light' : 'dark');
+    showToast(isLight ? 'Light mode 🌞' : 'Dark mode 🌙', false);
+  });
+  
+  // clear history
+  clearHistoryBtn.addEventListener('click', () => {
+    downloadHistory = [];
+    localStorage.removeItem('wavedown_history');
+    renderHistory();
+    showToast('Download history cleared', false);
+  });
+  
+  // event listeners
+  pasteBtn.addEventListener('click', handlePaste);
+  fetchBtn.addEventListener('click', validateAndFetch);
+  urlInput.addEventListener('keypress', (e) => {
+    if (e.key === 'Enter') validateAndFetch();
+  });
+  
+  // initial load
+  loadHistoryFromStorage();
+  initTheme();
+  // optional demo prefill with nice example
+  urlInput.value = 'https://youtu.be/dQw4w9WgXcQ';
+  // show placeholder info without auto fetch? we do auto fetch on load? to showcase we can optionally fetch but better to let user fetch
+  // Preload preview on page load? But it's nice to display demo. Not mandatory, but we show ready.
+  showToast('Ready — paste YouTube link & fetch', false);
+</script>
+</body>
+</html>
